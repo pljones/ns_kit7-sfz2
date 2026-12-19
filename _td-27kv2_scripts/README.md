@@ -28,8 +28,9 @@ flowchart
   Common kit definitions and trigger includes)]
   all_triggers --> |"<code>./mk_kit_piece_groups.sh</code>"| kit_piece_groups[(_kit_piece_groups/\* Shared kit piece groups used to make kits)]
 ```
-First, we need the "true peak" levels of each sample (not RMS or whatever I got from VelLeveler originally).
-(Or the RMS... I'm still not sure which I prefer...
+First, we need the "true peak" (more accurately: highest sampled value) levels of each sample
+(not RMS or whatever I got from VelLeveler originally).
+(Or use the RMS... I'm still not sure which I prefer...
 Try each - run the script and dump the kit piece groups in place, no need to swap anything else.)
 
 Assuming the current working directory contains this `README.md`,
@@ -45,6 +46,19 @@ do
     echo $pk ${f#_samples/}
 done > ns_kits7-all_samples-db.txt
 ```
+
+If you want to run with RMS levels:
+```bash
+find _samples/ -type f -name \*.wav | sort | while read f
+do
+    echo $f $(sox $f -n stats 2>&1 | grep '^RMS lev dB')
+done | while read f x x x pk y
+do
+    echo $pk ${f#_samples/}
+done > ns_kits7-all_samples-db.txt-RMS
+```
+and then use `ns_kits7-all_samples-db.txt-RMS` to create `ns_kits7-all_samples-db_ranges.txt-RMS`
+and use those two files in place of the peak files everywhere below.
 
 Next, the `to_ranges.sh` script needs running against these raw values.  Run the folowing in `..`:
 ```bash
