@@ -1,7 +1,7 @@
 desc: TD-27 Hi-hat Splash detector (pljones)
 author: Peter L Jones
 version: 1.0
-about: Detects Hi-hat Chick Notes (Note 44) and emits an additional Splash Note (Note 96) when CC4 rises above the stored chick position within a configurable time window. The Chick Note always passes through unchanged.
+about: Detects Hi-hat Chick Notes (Note 44) and emits an additional Splash Note (Note 97) when CC4 moves toward open past the stored chick position within a configurable time window. The Chick Note always passes through unchanged.
 source: https://raw.githubusercontent.com/pljones/ns_kit7-sfz2/refs/heads/main/_td-27kv2_scripts/jsfx/TD-27_hihat_splash.jsfx
 
 // This script monitors CC4 (hi-hat pedal position) and Note 44 (chick note).
@@ -11,7 +11,7 @@ source: https://raw.githubusercontent.com/pljones/ns_kit7-sfz2/refs/heads/main/_
 // All MIDI events received are passed through unchanged.
 
 slider1:chickNote=44<0,127,1>Chick Note (to detect)
-slider2:splashNote=96<0,127,1>Splash Note (to emit)
+slider2:splashNote=97<0,127,1>Splash Note (to emit)
 slider3:closedSide=1<0,1,1{Keyboard (CC4=0 Closed),eKit (CC4=127 Closed)}>Hi-hat type
 slider4:timeWindow=30<10,250,5>Time window (ms)
 slider5:thresholdPastChick=8<0,60,1>Threshold past chick (CC4 units)

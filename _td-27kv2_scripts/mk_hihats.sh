@@ -7,68 +7,11 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) ))
   exit 1
 fi
 
-. utils.sh
-
 # off_by group 601yyy000
 # trigger group 501xxxyyy
 
 # ns_kit7 hi-hats
 
-mkdir -p triggers
-rm -rf triggers/*/hihats/ triggers/hihat-mutes.sfzh
-
-: <<-'@COMMENT'
-Hi-hat muting is fun.
-
-Whilst a sounding hi-hat is playing, it can be muted in a number of ways:
-- pressing down on the pedal
-- splashing down on the pedal
-- grabbing the cymbal to hit a note (*1)
-- grabbing the cymbal without hitting a note (*2)
-- closing the gap between the cymbals and triggering again (*3)
-
-The first two are straight forward "mute that region if this one triggers" - just lots of regions.
-
-*1: There are a couple of ways this works
-    - some hardware eDrum kits just send out MIDI Note On Velocity zero and expect that to stop any sounding note
-    - however, technically that's meant to be "Note Off" identical and most samplers studiously ignore note off for drums,
-      so a back up technique is to send the Note On Velocity zero followed by a Polyphonic Aftertouch pressure 127 (or >= 64)
-      message, indicating the grab
-*2: However... that (*1) just ends of abruptly cutting the note (okay here for hi-hats)...
-    but maybe the eDrum kit doesn't send that Note On Velocity zero because that abrupt stop isn't appropriate
-    - now the sampler needs to process the PA note number to know what it's muting
-*3: And then there's the real nitty-gritty of hi-hat muting -- that pedal position
-    - currently, just moving the pedal to more closed (less open) doesn't affect the sounding sample
-    - you need to go ahead and _hit_ the hi-hat in the new position to trigger the cut of the more open (less closed) sound.
-
-Original explanation, in case it helps:
-Regions go from tight closed to wide open (the expected openness list for a hihat is held in "${keys[@]}").
-
-A region triggering hi-hat openness x
-will be off_by a group that contains all opennesses less open / more closed than x.
-
-So each triggered region has its unique group value (501-art-opn_x)
-but a shared off_by group (601-opn_x-000).
-
-Of course, two senses of FC mean two separate sets of group definitions:
-    sense=0 - low  CC4 means less open   ( i.e.   0 -> a; 127 -> p )
-    sense=1 - high CC4 means more closed ( i.e. 127 -> a;   0 -> p ) -> invcc4
-
-Some triggers always mute: pedal, splash and grab; plus any polyphonic aftertouch for that note as a trigger.
-@COMMENT
-
-cat > triggers/hihat-grab-mutes.sfzh <<-'@EOF'
-<region> key=$hh_bel      locc130=64    hicc130=127
-<region> key=$hh_top_l    locc130=64    hicc130=127
-<region> key=$hh_top_r    locc130=64    hicc130=127
-<region> key=$hh_rim_l    locc130=64    hicc130=127
-<region> key=$hh_rim_r    locc130=64    hicc130=127
-<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_bel   hicc133=$hh_bel
-<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_top_l hicc133=$hh_top_l
-<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_top_r hicc133=$hh_top_r
-<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_rim_l hicc133=$hh_rim_l
-<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_rim_r hicc133=$hh_rim_r
-@EOF
 function do_grab_mutes() {
 	echo '#include "triggers/hihat-grab-mutes.sfzh"'
 }
@@ -289,11 +232,12 @@ function do_off_by () {
 	group_label+="_mute"
 	echo "<group> group=${off_group} group_label=${group_label}"
 	echo ' end=-1 sample=*silence'
-	if [[ $trigger != '$hh_ped' ]]
+	# The trigger names stored above omit the SFZ '$' prefix.
+	if [[ $trigger != hh_ped ]]
 	then
 		echo '<region> key=$hh_ped'
 	fi
-	if [[ $trigger != '$hh_spl' ]]
+	if [[ $trigger != hh_spl ]]
 	then
 		echo '<region> key=$hh_spl'
 	fi
@@ -516,6 +460,67 @@ function write_triggers () {
 	echo
 	echo "#include \"${inc_file}\""
 }
+
+# Skip setup and generation when sourced by tests; only load the functions.
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+
+. utils.sh
+
+mkdir -p triggers
+rm -rf triggers/*/hihats/ triggers/hihat-mutes.sfzh
+
+: <<-'@COMMENT'
+Hi-hat muting is fun.
+
+Whilst a sounding hi-hat is playing, it can be muted in a number of ways:
+- pressing down on the pedal
+- splashing down on the pedal
+- grabbing the cymbal to hit a note (*1)
+- grabbing the cymbal without hitting a note (*2)
+- closing the gap between the cymbals and triggering again (*3)
+
+The first two are straight forward "mute that region if this one triggers" - just lots of regions.
+
+*1: There are a couple of ways this works
+    - some hardware eDrum kits just send out MIDI Note On Velocity zero and expect that to stop any sounding note
+    - however, technically that's meant to be "Note Off" identical and most samplers studiously ignore note off for drums,
+      so a back up technique is to send the Note On Velocity zero followed by a Polyphonic Aftertouch pressure 127 (or >= 64)
+      message, indicating the grab
+*2: However... that (*1) just ends of abruptly cutting the note (okay here for hi-hats)...
+    but maybe the eDrum kit doesn't send that Note On Velocity zero because that abrupt stop isn't appropriate
+    - now the sampler needs to process the PA note number to know what it's muting
+*3: And then there's the real nitty-gritty of hi-hat muting -- that pedal position
+    - currently, just moving the pedal to more closed (less open) doesn't affect the sounding sample
+    - you need to go ahead and _hit_ the hi-hat in the new position to trigger the cut of the more open (less closed) sound.
+
+Original explanation, in case it helps:
+Regions go from tight closed to wide open (the expected openness list for a hihat is held in "${keys[@]}").
+
+A region triggering hi-hat openness x
+will be off_by a group that contains all opennesses less open / more closed than x.
+
+So each triggered region has its unique group value (501-art-opn_x)
+but a shared off_by group (601-opn_x-000).
+
+Of course, two senses of FC mean two separate sets of group definitions:
+    sense=0 - low  CC4 means less open   ( i.e.   0 -> a; 127 -> p )
+    sense=1 - high CC4 means more closed ( i.e. 127 -> a;   0 -> p ) -> invcc4
+
+Some triggers always mute: pedal, splash and grab; plus any polyphonic aftertouch for that note as a trigger.
+@COMMENT
+
+cat > triggers/hihat-grab-mutes.sfzh <<-'@EOF'
+<region> key=$hh_bel      locc130=64    hicc130=127
+<region> key=$hh_top_l    locc130=64    hicc130=127
+<region> key=$hh_top_r    locc130=64    hicc130=127
+<region> key=$hh_rim_l    locc130=64    hicc130=127
+<region> key=$hh_rim_r    locc130=64    hicc130=127
+<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_bel   hicc133=$hh_bel
+<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_top_l hicc133=$hh_top_l
+<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_top_r hicc133=$hh_top_r
+<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_rim_l hicc133=$hh_rim_l
+<region> key=-1        on_locc130=1  on_hicc130=127 locc133=$hh_rim_r hicc133=$hh_rim_r
+@EOF
 
 declare -A triggers
 

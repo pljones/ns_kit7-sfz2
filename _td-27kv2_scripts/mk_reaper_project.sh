@@ -153,7 +153,7 @@ function send_fxchain () {
       DOCKED 1
       BYPASS 0 0 0
       <JS pljones/TD-27_hihat_splash.jsfx ""
-        44 96 1 30 8 -1 0 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - Default
+        44 97 1 30 8 -1 0 0 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - Default
       >
       PRESETNAME Default
       FLOATPOS 0 0 0 0

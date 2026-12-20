@@ -119,6 +119,7 @@ Run the focused generator and kit assembly checks from the repository root:
 bash _td-27kv2_scripts/tests/test_to_velocity.sh
 bash _td-27kv2_scripts/tests/test_kit_piece_groups.sh
 bash _td-27kv2_scripts/tests/test_snare_overrides.sh
+bash _td-27kv2_scripts/tests/test_hihat_splash.sh
 ```
 
 The kit assembly also corrects stick-snare rimshots that have no quiet
@@ -172,7 +173,12 @@ or to put a MIDI Mapper in between.
 
 Under `jsfx`, you will find `TD-27-to-ns_kit7.jsfx`, which maps the default TD-27
 triggers to this layout.
-(Hi-hat splash note is an entire chapter on its own...)
+The mapper recognises note 97 as the hi-hat splash trigger, matching the TD-27's
+undocumented splash note. `TD-27_hihat_splash.jsfx` defaults to emitting 97;
+place it before the mapper and keep its splash note at 97.
+The chick note still passes through separately; pedal and splash mute each other,
+but a splash must not mute itself. If you already generated the hi-hat triggers
+with the self-muting behaviour, rerun `./mk_hihats.sh` from this directory.
 
 You don't need to use `./mk_kits.sh`.
 The way I have done it is quite memory intensive as duplicate copies of samples are used.
