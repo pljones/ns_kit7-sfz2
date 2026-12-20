@@ -7,6 +7,8 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) ))
   exit 1
 fi
 
+. "$(dirname "${BASH_SOURCE[0]}")/snare_overrides.sh"
+
 # kit layout (joy of ASCII art) for ns_kit7 generic
 
 #             ( 8" splash )      ( 9" spash )
@@ -396,7 +398,7 @@ function do_snare_group () {
 	echo '<master>'
 	echo " master_volume=-6.00 gain_cc${gain_cc[snare]}=24 volume_curvecc${gain_cc[snare]}=1"
 	[[ "${btr}" == "brs" ]] && echo " gain_cc${gain_cc[brush]}=-12 volume_curvecc${gain_cc[brush]}=4"
-	override_defines "triggers/${btr}/${k[snares]}_snare_${snare}.sfzh" _key
+	snare_overrides "triggers/${btr}/${k[snares]}_snare_${snare}.sfzh" _key "$btr"
 }
 
 function do_tom_group () {
@@ -465,6 +467,16 @@ function do_tambourine_group () {
 		override_defines "triggers/${btr}/pn9_tambourine.sfzh" _key
 	else
 		override_defines "triggers/hnd/pn9_tambourine.sfzh" _key
+	fi
+}
+
+function report_kit_piece_group () {
+	local beater=$1 group=$2 file=$3
+	if [[ -f $file ]]
+	then
+		echo "Reusing ${beater} ${group}: $file ..."
+	else
+		echo "Making ${beater} ${group}: $file ..."
 	fi
 }
 
@@ -554,9 +566,8 @@ do
 					fi
 					#echo "kit {$kit}; btr {$btr}; snare {$snare}; hh {$hh}; kit_piece_group {${kit_piece_group}} -> f {$f}"
 					f="_kit_piece_groups/${f}.sfz"
+					report_kit_piece_group "$btr" "$kit_piece_group" "$f"
 					[[ -f "$f" ]] && f="/dev/null" # need to loop to keep the key and cc counts correct, but skip regenerating if already exists
-
-					echo "Making ${btr} ${kit_piece_group}: $f ..."
 
 					case "$kit_piece_group" in
 						"cymbals")
@@ -583,7 +594,7 @@ do
 						*) echo "Unknown kit piece group ${kit_piece_group}" >&2; exit 1 ;;
 					esac
 				done
-				echo "key is $key; cc is $cc"
+				# echo "key is $key; cc is $cc"
 			done
 		done
 	done

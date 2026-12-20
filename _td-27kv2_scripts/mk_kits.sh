@@ -7,6 +7,8 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) ))
   exit 1
 fi
 
+. "$(dirname "${BASH_SOURCE[0]}")/snare_overrides.sh"
+
 # kit layout (joy of ASCII art) for ns_kit7 generic
 
 #             ( 8" splash )      ( 9" spash )
@@ -426,7 +428,7 @@ do
 				echo '<master>'
 				echo " master_volume=-6.00 gain_cc${gain_cc[snare]}=24 volume_curvecc${gain_cc[snare]}=1"
 				[[ "${btr}" == "brs" ]] && echo " gain_cc${gain_cc[brush]}=-12 volume_curvecc${gain_cc[brush]}=4"
-				override_defines "triggers/${btr}/${k[snares]}_snare_${snare}.sfzh" key
+				snare_overrides "triggers/${btr}/${k[snares]}_snare_${snare}.sfzh" key "$btr"
 
 				for tm in "${tms[@]}"
 				do

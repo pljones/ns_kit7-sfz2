@@ -118,7 +118,28 @@ Run the focused generator and kit assembly checks from the repository root:
 ```bash
 bash _td-27kv2_scripts/tests/test_to_velocity.sh
 bash _td-27kv2_scripts/tests/test_kit_piece_groups.sh
+bash _td-27kv2_scripts/tests/test_snare_overrides.sh
 ```
+
+The kit assembly also corrects stick-snare rimshots that have no quiet
+samples. It compares the quietest available sample for `sn_rim` (only when
+it falls back to `rms`), `sn_rmh` and `sn_rms` with the quietest `sn_head`
+sample for the same snare and wire state. The default allows an 8 dB
+difference, attenuates any excess up to 12 dB, holds it through velocity 32,
+and fades it to zero by velocity 96. The ordinary head and dedicated `rim`
+articulations are unchanged. Shared sample includes use the same correction
+across triggers, so Rock wires on does not jump between `sn_rmh` and `sn_rms`.
+The TD-27 position thresholds are unchanged. The correction is applied to
+copies of the affected kit-piece includes, leaving the generic velocity
+generator and other beaters untouched.
+
+Use `SNARE_RIM_LEVELS_FILE` to select the same loudness file used to generate
+the kit pieces; it defaults to `../ns_kits7-all_samples-db.txt` from the
+script directory. For RMS, use `../ns_kits7-all_samples-db.txt-RMS`. The
+optional `SNARE_RIM_ALLOWANCE_DB`, `SNARE_RIM_MAX_DB`,
+`SNARE_RIM_HOLD_VELOCITY` and `SNARE_RIM_END_VELOCITY` variables override the
+defaults above. Re-run `mk_kit_piece_groups.sh` (or `mk_kits.sh`) after changing
+these settings; the generated includes are written in place.
 
 For each of the kit pieces, the triggers need to be created.
 These define what can be used in a kit.
