@@ -105,7 +105,7 @@ function hihat_overrides () {
 
 		echo ''
 		echo '<master>'
-		echo " volume=$(
+		echo " master_volume=$(
 			case "${the_hihat_beater}" in
 				"spl") echo '9.00'  ;;
 				"ped") echo '3.00'  ;;
@@ -410,7 +410,7 @@ do
 				do
 					echo ''
 					echo '<master>'
-					echo " volume=-6.00 gain_cc${gain_cc[$cy]}=24 volume_curvecc${gain_cc[$cy]}=1"
+					echo " master_volume=-6.00 gain_cc${gain_cc[$cy]}=24 volume_curvecc${gain_cc[$cy]}=1"
 					override_defines "triggers/${btr}/${cy}.sfzh" key
 				done
 
@@ -419,12 +419,12 @@ do
 
 				echo ''
 				echo '<master>'
-				echo " volume=-6.00 gain_cc${gain_cc[kick]}=24 volume_curvecc${gain_cc[kick]}=1"
+				echo " master_volume=-6.00 gain_cc${gain_cc[kick]}=24 volume_curvecc${gain_cc[kick]}=1"
 				override_defines "triggers/ped/${k[kicks]}_snare_${snare}.sfzh" key
 
 				echo ''
 				echo '<master>'
-				echo " volume=-6.00 gain_cc${gain_cc[snare]}=24 volume_curvecc${gain_cc[snare]}=1"
+				echo " master_volume=-6.00 gain_cc${gain_cc[snare]}=24 volume_curvecc${gain_cc[snare]}=1"
 				[[ "${btr}" == "brs" ]] && echo " gain_cc${gain_cc[brush]}=-12 volume_curvecc${gain_cc[brush]}=4"
 				override_defines "triggers/${btr}/${k[snares]}_snare_${snare}.sfzh" key
 
@@ -433,7 +433,7 @@ do
 					atm="${actual_toms[$tm]}"
 					echo ''
 					echo '<master>'
-					echo " volume=-6.00 gain_cc${gain_cc[$tm]}=24 volume_curvecc${gain_cc[$tm]}=1"
+					echo " master_volume=-6.00 gain_cc${gain_cc[$tm]}=24 volume_curvecc${gain_cc[$tm]}=1"
 					tom_overrides "triggers/${btr}/${atm}.sfzh" key "$(
 						echo $atm | sed -e 's!^triggers/.../!!' -e 's/_.*$//g'
 					)" "$tm"
@@ -441,12 +441,12 @@ do
 
 				echo ''
 				echo '<master>'
-				echo " volume=-6.00 gain_cc${gain_cc[cowbell]}=24 volume_curvecc${gain_cc[cowbell]}=1"
+				echo " master_volume=-6.00 gain_cc${gain_cc[cowbell]}=24 volume_curvecc${gain_cc[cowbell]}=1"
 				override_defines "triggers/${btr}/pn8_cowbell.sfzh" key
 
 				echo ''
 				echo '<master>'
-				echo " volume=-6.00 gain_cc${gain_cc[tambourine]}=24 volume_curvecc${gain_cc[tambourine]}=1"
+				echo " master_volume=-6.00 gain_cc${gain_cc[tambourine]}=24 volume_curvecc${gain_cc[tambourine]}=1"
 				if [[ -f "triggers/${btr}/pn9_tambourine.sfzh" ]]
 				then
 					override_defines "triggers/${btr}/pn9_tambourine.sfzh" key

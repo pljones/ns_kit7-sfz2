@@ -80,6 +80,46 @@ Then run `to_velocity.sh` (here) to create `kit_pieces/` from scratch:
 ./to_velocity.sh ../ns_kits7-all_samples-db_ranges.txt ../ns_kits7-all_samples-db.txt
 ```
 
+The velocity scale is shared by each instrument and beater across articulations,
+hands, tunings and states, including hi-hat openness and snare wires on or off.
+For drums, tunings of the same size share the scale; different cymbal and
+percussion types remain separate. Each articulation retains its own samples
+and round robins. Layer boundaries use the shared loudness range, while the
+quietest and loudest available layers extend to velocities 1 and 127.
+The default scale reaches louder samples earlier: the midpoint of the recorded
+dB range falls at velocity 64 for a linear scale, but at about 33 for the
+default squared scale. The whole range of supported samples is still used;
+samples are not discarded or individually normalised.
+
+The kit-wide velocity boost is the same for every piece: it is +6 dB at
+velocity 1, +3 dB at 64 and 0 dB at 127. It fades linearly in dB, rather
+than boosting each piece relative to its own loudest sample. This preserves
+the relative mix of kick, snare, toms, hi-hat, cymbals and percussion at the
+same velocity; a quieter instrument is not boosted more simply because it is
+quieter. The boost is encoded as `volume=6` in every region, counterbalanced
+by the velocity curve; it is not an extra 6 dB at full velocity. The assembled
+kit uses Aria's `master_volume` for its existing mixer levels, independently
+of that region volume. The first layer also starts at about -3 dB relative to
+its local top, and subsequent layers are softened relative to the previous
+cluster, with a minimum local gain of 0.5 (about -6 dB). The gain eases into
+and out of each layer. Round robins retain their recorded variation; no
+articulation is independently normalised.
+
+To tune the response, set these environment variables when running the script
+(defaults shown):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `VELOCITY_CURVE_POWER` | `2` | `0 < power <= 4`; `1` restores linear layer placement; below `1` delays louder samples. |
+| `VELOCITY_GAIN_DB` | `6` | `0..6`; kit-wide boost at velocity 1, fading to zero at 127; `0` disables it. |
+| `VELOCITY_LAYER_SOFTNESS` | `0.5` | `0..1`; `0` restores the original local layer gain and linear interpolation; `1` gives flat local gain within each layer. |
+
+Run the focused generator and kit assembly checks from the repository root:
+```bash
+bash _td-27kv2_scripts/tests/test_to_velocity.sh
+bash _td-27kv2_scripts/tests/test_kit_piece_groups.sh
+```
+
 For each of the kit pieces, the triggers need to be created.
 These define what can be used in a kit.
 Each script has a standard output - i.e. a fixed set of trigger notes - from `1` to `n`,

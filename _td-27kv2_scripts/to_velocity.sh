@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Require bash >= 4.3 for declare -n and namerefs
+# Require bash >= 4.3 for associative arrays and mapfile
 if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) )); then
   echo "This script requires bash >= 4.3" >&2
   exit 1
@@ -13,27 +13,53 @@ fi
 # - samples: ns_kits7-all_samples-db.txt        - the output of VelLeveler or similar
 #            Format: dB_sample sample_path
 
-ranges=$1; shift || { echo "Missing ranges" >&2; exit 1; }
-samples=$1; shift || { echo "Missing samples" >&2; exit 1; }
+[[ $# -eq 2 ]] || { echo "Usage: $0 ranges samples" >&2; exit 1; }
+ranges=$1
+samples=$2
+[[ -r "$ranges" && -r "$samples" ]] || {
+	echo "Cannot read ranges or samples file" >&2
+	exit 1
+}
 
-# Velocities are assigned by clustering sample loudness (see cluster_velocity below), not by SFZ's default
-# dB curve, so quiet detail and loud "all the same" samples both get a sensible share of 1..127.
-# The "mishits" are factored out.  Maybe they shouldn't be?
-#
+velocity_power=${VELOCITY_CURVE_POWER:-2}
+gain_db=${VELOCITY_GAIN_DB:-6}
+layer_softness=${VELOCITY_LAYER_SOFTNESS:-0.5}
+if [[ ! $velocity_power =~ ^[0-9]+([.][0-9]+)?$ || ! $gain_db =~ ^[0-9]+([.][0-9]+)?$ ||
+	! $layer_softness =~ ^[0-9]+([.][0-9]+)?$ ]] ||
+	! awk -v power="$velocity_power" -v gain="$gain_db" -v softness="$layer_softness" \
+		'BEGIN { exit !(power > 0 && power <= 4 && gain >= 0 && gain <= 6 && softness >= 0 && softness <= 1) }'
+then
+	echo "Invalid velocity settings: VELOCITY_CURVE_POWER must be > 0 and <= 4; VELOCITY_GAIN_DB must be 0..6; VELOCITY_LAYER_SOFTNESS must be 0..1" >&2
+	exit 1
+fi
+
+# Each instrument and beater shares a dB-to-velocity scale across its
+# articulations, hands, tunings and states. Samples remain in their own output
+# groups; the shared scale determines where each group changes layers.
 # Reads "dB_sample sample_path" lines in ascending dB order on stdin.
-# Writes "dB_sample sample_path vel hi_vel amp_veltrack lo_vel seq_position seq_length" lines.
+# Writes "dB_sample sample_path vel hi_vel amp_veltrack lo_vel seq_position seq_length volume curve" lines.
 # 1. Samples closer than GAP dB to their neighbour form a cluster ("more or less the same loudness").
 #    If that gives too many clusters, the gap is widened until at most MAXC clusters remain.
-# 2. Clusters are ordered by mean dB and given contiguous velocity bands covering exactly 1..127.
-#    Band width is half the cluster's share of the dB range, half its share of the samples,
-#    with a minimum of MINW velocities each (reduced if there are too many clusters).
+# 2. Cluster means are placed on the shared dB scale, raised to velocity_power to reach louder samples earlier.
+#    Boundaries lie halfway between neighbouring means, with the end bands extending to 1 and 127.
 # 3. Every sample in a cluster shares the band and is a round robin member.
-# 4. amp_veltrack (column name kept) is the gain at the band bottom (lo_vel): the cluster mean relative to the one below,
-#    so each band starts as loud as the previous band ends. The band top has gain 1.
+# 4. All regions receive the same kit-wide velocity boost, fading from gain_db at velocity 1 to 0 at 127.
+#    The band bottom is relative to the previous cluster; layer_softness reduces that gain change
+#    and smooths the curve towards the band edges. The band top has full local gain.
 function cluster_velocity() {
-	local dB_hi=$1; shift || { echo "Missing dB_hi" >&2; return 1; }
+	local dB_lo=$1 dB_hi=$2
 
-	awk -v dB_hi="$dB_hi" -v GAP=1.5 -v MAXC=24 -v MINW=4 '
+	awk -v dB_lo="$dB_lo" -v dB_hi="$dB_hi" -v power="$velocity_power" -v gain_db="$gain_db" \
+		-v softness="$layer_softness" -v GAP=1.5 -v MAXC=24 '
+	function point(v, amp,    t, eased, boost) {
+		t = (bhi[c] > blo[c]) ? (v - blo[c]) / (bhi[c] - blo[c]) : 1;
+		eased = t + softness * (3 * t * t - 2 * t * t * t - t);
+		boost = 10 ^ (-gain_db * (v - 1) / (126 * 20));
+		return sprintf(" amp_velcurve_%d=%.6f", v, (amp + (1 - amp) * eased) * boost);
+	}
+	function quarter(fraction) {
+		return int(blo[c] + fraction * (bhi[c] - blo[c]) + 0.5);
+	}
 	{ db[NR] = $1; path[NR] = $2 }
 	END {
 		n = NR; if (n == 0) exit;
@@ -49,35 +75,43 @@ function cluster_velocity() {
 			cnt[c] = e - start[c] + 1; sum = 0;
 			for (i = start[c]; i <= e; i++) sum += db[i];
 			mean[c] = sum / cnt[c];
+			pos[c] = (dB_hi > dB_lo) ? 1 + 126 * ((mean[c] - dB_lo) / (dB_hi - dB_lo)) ^ power : 64;
 		}
-		# dB territory of each cluster: half the distance between neighbouring means
-		total = 0;
+		prev = 0;
 		for (c = 1; c <= k; c++) {
-			lo = (c > 1) ? (mean[c] + mean[c-1]) / 2 : mean[c] - (k > 1 ? (mean[2] - mean[1]) / 2 : 0);
-			hi = (c < k) ? (mean[c] + mean[c+1]) / 2 : mean[c] + (k > 1 ? (mean[k] - mean[k-1]) / 2 : 0);
-			terr[c] = hi - lo; total += terr[c];
-		}
-		minw = MINW; if (k * minw > 127) minw = int(127 / k);
-		spare = 127 - k * minw;
-		acc = 0; prev = 0;
-		for (c = 1; c <= k; c++) {
-			w = (total > 0) ? terr[c] / total : 1 / k;
-			wt = 0.5 * w + 0.5 * cnt[c] / n;
-			acc += wt;
-			cum = (c == k) ? 127 : int(c * minw + spare * acc + 0.5);
+			cum = (c == k) ? 127 : int((pos[c] + pos[c+1]) / 2);
+			if (cum < prev + 1) cum = prev + 1;
+			if (cum > 127 - (k - c)) cum = 127 - (k - c);
 			bhi[c] = cum; blo[c] = prev + 1; prev = cum;
 		}
 		for (c = 1; c <= k; c++) {
 			e = (c < k) ? start[c+1] - 1 : n;
-			# gain at the bottom of the band, so this cluster starts as loud as the one below tops out
-			amp = (c > 1) ? 10 ^ ((mean[c-1] - mean[c]) / 20) : 0.5;
+			amp = (c > 1) ? 10 ^ ((mean[c-1] - mean[c]) * (1 - softness) / 20) : 0.5 ^ (1 - softness);
+			if (amp < softness) amp = softness;
+			curve = ""; for (v in knots) delete knots[v];
+			knots[blo[c]] = 1; knots[bhi[c]] = 1;
+			if (gain_db > 0) {
+				for (v = 1; v <= 127; v += 16) if (v > blo[c] && v < bhi[c]) knots[v] = 1;
+				if (64 > blo[c] && 64 < bhi[c]) knots[64] = 1;
+			}
+			if (bhi[c] - blo[c] >= 4 && softness > 0) {
+				knots[quarter(0.25)] = 1; knots[quarter(0.5)] = 1; knots[quarter(0.75)] = 1;
+			}
+			for (v = blo[c]; v <= bhi[c]; v++) if (v in knots) {
+				if (curve == "") {
+					curve = substr(point(v, amp), 2);
+				} else {
+					curve = curve point(v, amp);
+				}
+			}
 			for (i = start[c]; i <= e; i++)
-				printf("%s %s %d %d %.2f %d %d %d\n", db[i], path[i], bhi[c], bhi[c], amp, blo[c], i - start[c] + 1, cnt[c]);
+				printf("%s %s %d %d %.6f %d %d %d %.2f %s\n", db[i], path[i], bhi[c], bhi[c], amp, blo[c], i - start[c] + 1, cnt[c], gain_db, curve);
 		}
 	}'
 }
 
-declare -a group
+work_file=$(mktemp)
+trap 'rm -f -- "$work_file"' EXIT
 
 rm -rf kit_pieces
 mkdir -p kit_pieces
@@ -143,6 +177,7 @@ do
 	tuning="${BASH_REMATCH[2]}"  ;# May be empty
 	split=( "${split[@]:1}" )
 	[[ "$instrument" == "kicks" ]] && beater="" || { beater="${split[0]}"; split=( "${split[@]:1}" ); }
+	curve_beater="$beater"
 	openness=""
 	snare=""
 	left_right=""
@@ -206,34 +241,62 @@ do
 	}
 
 	mkdir -p "kit_pieces/$instrument"
-	rm -f "kit_pieces/${f}.sfzh"
-
-	# Read in a group of samples in ascending dB order
-	group=()
+	curve_group="$instrument/$size/$curve_beater"
+	matched=0
 	while read dB_sample sample_path
 	do
-		group+=("$dB_sample $sample_path")
-	done < <(grep "${base_path#[abcprx]_}$filter" "$samples" | sort -k1,1n)
-
-	# Cluster by loudness, allocate velocity bands, round robin within clusters
-	group_seq=()
-	while read -r line
-	do
-		group_seq+=("$line")
-	done < <(printf '%s\n' "${group[@]}" | cluster_velocity "$dB_hi")
-	[[ ${#group_seq[@]} -eq ${#group[@]} ]] || {
-		echo "Clustering dropped samples -- now {${#group_seq[@]}}; was {${#group[@]}}" >&2
+		printf '%s %s %s %s\n' "$curve_group" "$f" "$dB_sample" "$sample_path"
+		(( matched += 1 ))
+	done < <(grep "${base_path#[abcprx]_}$filter" "$samples" | sort -k1,1n) >> "$work_file"
+	(( matched > 0 )) || {
+		echo "No samples found for {$base_path}" >&2
 		exit 1
 	}
-
-	# Finally write out a nicely formatted line
-	for i in ${!group_seq[@]}
-	do
-		read dB_sample sample_path vel hi_vel amp_veltrack lo_vel seq_position seq_length <<<"${group_seq[$i]}"
-		curve="amp_velcurve_$hi_vel=1"
-		[[ $lo_vel -lt $hi_vel ]] && curve="amp_velcurve_$lo_vel=$amp_veltrack $curve"
-		echo "<region> lovel=$lo_vel hivel=$hi_vel $curve seq_position=$seq_position seq_length=$seq_length sample=../samples/$sample_path"; # dB_sample {$dB_sample}
-	done > "kit_pieces/${f}.sfzh"
-
 echo >&2 "base_path {$base_path}; f {$f}"
 done < "$ranges"
+
+[[ -s "$work_file" ]] || {
+	echo "No supported samples found in ranges file" >&2
+	exit 1
+}
+
+declare -A curve_lo curve_hi
+while read -r curve_group dB_lo dB_hi
+do
+	curve_lo["$curve_group"]=$dB_lo
+	curve_hi["$curve_group"]=$dB_hi
+done < <(awk '{
+	if (!($1 in lo) || $3 < lo[$1]) lo[$1] = $3
+	if (!($1 in hi) || $3 > hi[$1]) hi[$1] = $3
+} END { for (g in lo) print g, lo[g], hi[g] }' "$work_file")
+
+function write_group() {
+	local curve_group=$1 f=$2
+	local dB_sample sample_path vel hi_vel amp_veltrack lo_vel seq_position seq_length volume curve line
+	local -a group_seq=()
+	mapfile -t group_seq < <(printf '%s\n' "${group[@]}" | cluster_velocity "${curve_lo[$curve_group]}" "${curve_hi[$curve_group]}")
+	[[ ${#group_seq[@]} -eq ${#group[@]} ]] || {
+		echo "Clustering dropped samples for {$f}" >&2
+		exit 1
+	}
+	for line in "${group_seq[@]}"
+	do
+		read -r dB_sample sample_path vel hi_vel amp_veltrack lo_vel seq_position seq_length volume curve <<<"$line"
+		echo "<region> lovel=$lo_vel hivel=$hi_vel volume=$volume $curve seq_position=$seq_position seq_length=$seq_length sample=../samples/$sample_path"
+	done > "kit_pieces/${f}.sfzh"
+}
+
+declare -a group=()
+previous_group="" previous_file=""
+while read -r curve_group f dB_sample sample_path
+do
+	if [[ -n "$previous_file" && ( "$f" != "$previous_file" || "$curve_group" != "$previous_group" ) ]]
+	then
+		write_group "$previous_group" "$previous_file"
+		group=()
+	fi
+	group+=("$dB_sample $sample_path")
+	previous_group="$curve_group"
+	previous_file="$f"
+done < <(LC_ALL=C sort -k1,1 -k2,2 -k3,3n "$work_file")
+[[ -z "$previous_file" ]] || write_group "$previous_group" "$previous_file"

@@ -105,7 +105,8 @@ function hihat_overrides () {
 
 		echo ''
 		echo '<master>'
-		echo " volume=$(
+		# Keep mixer offsets independent of the region's velocity boost.
+		echo " master_volume=$(
 			case "${the_hihat_beater}" in
 				"spl") echo '9.00'  ;;
 				"ped") echo '3.00'  ;;
@@ -331,7 +332,7 @@ function do_cymbal_group () {
 	do
 		echo ''
 		echo '<master>'
-		echo " volume=-6.00 gain_cc${gain_cc[$cy]}=24 volume_curvecc${gain_cc[$cy]}=1"
+		echo " master_volume=-6.00 gain_cc${gain_cc[$cy]}=24 volume_curvecc${gain_cc[$cy]}=1"
 		override_defines "triggers/${btr}/${cy}.sfzh" _key
 	done
 }
@@ -361,7 +362,9 @@ function do_hihat_group () {
 function do_kick_group () {
 	local -n _cc=$1; shift || { echo "do_kick_group: Missing cc" >&2; exit 1; }
 	local -n _key=$1 ; shift || { echo "do_kick_group: Missing key_ref" >&2; exit 1; }
-	
+
+	echo_kit_header
+
 	echo " set_hdcc${_cc}=0.5   label_cc${_cc}=kick (cc${_cc})"
 	gain_cc[kick]=${_cc}
 	((_cc++))
@@ -370,7 +373,7 @@ function do_kick_group () {
 
 	echo ''
 	echo '<master>'
-	echo " volume=-6.00 gain_cc${gain_cc[kick]}=24 volume_curvecc${gain_cc[kick]}=1"
+	echo " master_volume=-6.00 gain_cc${gain_cc[kick]}=24 volume_curvecc${gain_cc[kick]}=1"
 	override_defines "triggers/ped/${k[kicks]#tm_}_snare_${snare}.sfzh" _key
 }
 
@@ -391,7 +394,7 @@ function do_snare_group () {
 
 	echo ''
 	echo '<master>'
-	echo " volume=-6.00 gain_cc${gain_cc[snare]}=24 volume_curvecc${gain_cc[snare]}=1"
+	echo " master_volume=-6.00 gain_cc${gain_cc[snare]}=24 volume_curvecc${gain_cc[snare]}=1"
 	[[ "${btr}" == "brs" ]] && echo " gain_cc${gain_cc[brush]}=-12 volume_curvecc${gain_cc[brush]}=4"
 	override_defines "triggers/${btr}/${k[snares]}_snare_${snare}.sfzh" _key
 }
@@ -417,7 +420,7 @@ function do_tom_group () {
 		atm="${_actual_toms[$tm]}"
 		echo ''
 		echo '<master>'
-		echo " volume=-6.00 gain_cc${gain_cc[$tm]}=24 volume_curvecc${gain_cc[$tm]}=1"
+		echo " master_volume=-6.00 gain_cc${gain_cc[$tm]}=24 volume_curvecc${gain_cc[$tm]}=1"
 		tom_overrides "triggers/${btr}/${atm}.sfzh" _key "$(
 			echo $atm | sed -e 's!^triggers/.../!!' -e 's/_.*$//g'
 		)" "$tm"
@@ -438,7 +441,7 @@ function do_cowbell_group () {
 
 	echo ''
 	echo '<master>'
-	echo " volume=-6.00 gain_cc${gain_cc[cowbell]}=24 volume_curvecc${gain_cc[cowbell]}=1"
+	echo " master_volume=-6.00 gain_cc${gain_cc[cowbell]}=24 volume_curvecc${gain_cc[cowbell]}=1"
 	override_defines "triggers/${btr}/pn8_cowbell.sfzh" _key
 }
 
@@ -456,7 +459,7 @@ function do_tambourine_group () {
 
 	echo ''
 	echo '<master>'
-	echo " volume=-6.00 gain_cc${gain_cc[tambourine]}=24 volume_curvecc${gain_cc[tambourine]}=1"
+	echo " master_volume=-6.00 gain_cc${gain_cc[tambourine]}=24 volume_curvecc${gain_cc[tambourine]}=1"
 	if [[ -f "triggers/${btr}/pn9_tambourine.sfzh" ]]
 	then
 		override_defines "triggers/${btr}/pn9_tambourine.sfzh" _key
@@ -464,6 +467,8 @@ function do_tambourine_group () {
 		override_defines "triggers/hnd/pn9_tambourine.sfzh" _key
 	fi
 }
+
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 
 rm -rf _kit_piece_groups
 mkdir _kit_piece_groups
