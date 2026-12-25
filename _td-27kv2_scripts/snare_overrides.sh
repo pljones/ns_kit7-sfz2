@@ -83,6 +83,12 @@ function snare_rim_minimum () {
 	printf '%s\n' "$minimum"
 }
 
+function snare_rim_publish () {
+	local temp=$1 target=$2 source=$3
+	# mktemp is private; generated includes must remain readable by the sampler.
+	chmod --reference="$source" "$temp" && chmod a+r "$temp" && mv -f "$temp" "$target"
+}
+
 function snare_rim_correct_include () {
 	local source=$1 db=$2 target=${1%.sfzh}__snare_rim_${2}.sfzh
 	local temp
@@ -131,7 +137,7 @@ function snare_rim_correct_include () {
 	}
 	{ print }
 	' "$source" > "$temp" || { rm -f "$temp"; return 1; }
-	mv -f "$temp" "$target"
+	snare_rim_publish "$temp" "$target" "$source" || { rm -f "$temp"; return 1; }
 	printf '%s\n' "$target"
 }
 
@@ -228,7 +234,7 @@ function snare_overrides () {
 			printf '%s\n' "$line"
 		done < "$nested"
 	} > "$temp" || { rm -f "$temp"; return 1; }
-	mv -f "$temp" "$corrected"
+	snare_rim_publish "$temp" "$corrected" "$nested" || { rm -f "$temp"; return 1; }
 	printf '#include "%s"\n' "$corrected"
 }
 

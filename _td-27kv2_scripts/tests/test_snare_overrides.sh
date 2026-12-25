@@ -49,6 +49,16 @@ snare_overrides triggers/stx/rock.sfzh key stx > "$tmp/output"
 [[ $key == 50 ]]
 grep -q '#define $sn_rmh 048' "$tmp/output"
 grep -q '#include "triggers/stx/snares/rock__snare_rim.sfzh"' "$tmp/output"
+[[ -r $tmp/triggers/stx/snares/rock__snare_rim.sfzh &&
+	$(stat -c %a "$tmp/triggers/stx/snares/rock__snare_rim.sfzh") == "$(stat -c %a "$tmp/triggers/stx/snares/rock.sfzh")" &&
+	$(( (8#$(stat -c %a "$tmp/triggers/stx/snares/rock__snare_rim.sfzh") & 0444) == 0444 )) == 1 ]]
+[[ -r $tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh &&
+	$(stat -c %a "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh") == "$(stat -c %a "$tmp/kit_pieces/snares/rimshot.sfzh")" &&
+	$(( (8#$(stat -c %a "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh") & 0444) == 0444 )) == 1 ]]
+chmod 600 "$tmp/kit_pieces/snares/rimshot.sfzh"
+snare_overrides triggers/stx/rock.sfzh key stx > "$tmp/output"
+[[ $(stat -c %a "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh") == 644 ]]
+chmod 644 "$tmp/kit_pieces/snares/rimshot.sfzh"
 [[ $(grep -c 'rimshot__snare_rim_12.00.sfzh' "$tmp/triggers/stx/snares/rock__snare_rim.sfzh") == 3 ]]
 [[ $(grep -c 'rimshot2__snare_rim_12.00.sfzh' "$tmp/triggers/stx/snares/rock__snare_rim.sfzh") == 3 ]]
 ! grep -q 'head__snare_rim' "$tmp/triggers/stx/snares/rock__snare_rim.sfzh"
