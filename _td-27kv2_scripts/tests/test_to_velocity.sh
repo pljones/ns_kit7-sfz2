@@ -93,51 +93,21 @@ awk '
 	}
 	END { if (NR != 2) exit 1 }
 ' "$tmp/work/kit_pieces/snares/sn14_metal_stx_snare_off_ord_r.sfzh"
-grep -q 'volume=6.00 amp_velcurve_1=0.707107 amp_velcurve_15=0.709963' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_ord_l.sfzh"
-grep -q 'volume=6.00 amp_velcurve_58=0.365810' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_ord_l.sfzh"
-grep -q 'volume=6.00 .*amp_velcurve_127=0.501187' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_rms_l.sfzh"
-grep -q 'volume=6.00 amp_velcurve_1=0.707107' "$tmp/work/kit_pieces/snares/sn10_jungle_stx_snare_on_ord_l.sfzh"
-awk 'FNR==1 { if (NR>1 && !lasttop) exit 1; lasttop=0 }
-	/volume=/ { if ($4 !~ /^volume=6.00$/) exit 1;
-		if ($0 ~ /hivel=127 /) { if ($0 !~ /amp_velcurve_127=0.501187/) exit 1; lasttop=1 }
-		found++ }
-	END { if (!lasttop || found != 18) exit 1 }' "$tmp"/work/kit_pieces/{snares,kicks,hihats,toms,cymbals,percussion}/*.sfzh
-
-awk '
-	function field(name,    i,a) { for(i=1;i<=NF;i++) if($i ~ "^" name "=") {split($i,a,"="); return a[2]} }
-	function local_gain(v,    t, eased) {
-		t=(v-1)/126; eased=t+0.5*(3*t*t-2*t*t*t-t);
-		return 0.70710678+(1-0.70710678)*eased;
-	}
-	{
-		if (field("lovel") != 1 || field("hivel") != 127 || field("volume") != 6) exit 1;
-		for (i=1;i<=NF;i++) if ($i ~ /^amp_velcurve_/) {
-			split($i,a,"[_=]"); v=a[3]; if (v==1 || v==33 || v==64 || v==65 || v==97 || v==127) {
-				actual=a[4]; expected=local_gain(v)*10^(-6*(v-1)/(126*20));
-				if (actual < expected-0.000001 || actual > expected+0.000001) exit 1;
-				if (v in reference && reference[v] != actual) exit 1;
-				if (!(v in reference)) count++;
-				reference[v]=actual; seen[v]++;
-			}
-		}
-	}
-	END { for (v in seen) if (seen[v] != 7) exit 1; if (count != 6) exit 1 }
-' "$tmp/work/kit_pieces/kicks/kd14_bop_snare_on_ord.sfzh" \
-	"$tmp/work/kit_pieces/hihats/hh13_stx_ord_l_a.sfzh" \
-	"$tmp/work/kit_pieces/toms/tm12_rock_stx_snare_on_ord_l.sfzh" \
-	"$tmp/work/kit_pieces/cymbals/crash_cy15_stx_ord.sfzh" \
-	"$tmp/work/kit_pieces/percussion/tambourine_pn9_hnd_ord.sfzh" \
-	"$tmp/work/kit_pieces/snares/sn10_jungle_stx_snare_on_ord_l.sfzh" \
-	> /dev/null
+grep -q 'amplitude=70.71070000 amplitude_oncc131=29.28930000 amplitude_curvecc131=16 gain_cc131=6.00 volume_curvecc131=7' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_ord_l.sfzh"
+grep -q 'amplitude=50.00000000 amplitude_oncc131=50.00000000 amplitude_curvecc131=142 gain_cc131=6.00 volume_curvecc131=7' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_ord_l.sfzh"
+grep -q 'gain_cc131=6.00 volume_curvecc131=7' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_rms_l.sfzh"
+! grep -q 'amp_velcurve_' "$tmp"/work/kit_pieces/{snares,kicks,hihats,toms,cymbals,percussion}/*.sfzh
+awk '/gain_cc131=/ { if ($0 !~ /gain_cc131=6.00 volume_curvecc131=7/ || $0 !~ /amplitude_curvecc131=/) exit 1; found++ }
+	END { if (found != 18) exit 1 }' "$tmp"/work/kit_pieces/{snares,kicks,hihats,toms,cymbals,percussion}/*.sfzh
 
 (
 	cd "$tmp/work"
 	VELOCITY_CURVE_POWER=1 VELOCITY_GAIN_DB=0 VELOCITY_LAYER_SOFTNESS=0 \
 		bash "$script_dir/to_velocity.sh" "$tmp/ranges" "$tmp/samples" > /dev/null
 )
-grep -q 'lovel=1 hivel=82 volume=0.00 amp_velcurve_1=0.500000 amp_velcurve_82=1.000000 ' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_ord_l.sfzh"
-grep -q 'lovel=83 hivel=127 volume=0.00 amp_velcurve_83=0.031805 amp_velcurve_127=1.000000 ' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_ord_l.sfzh"
-grep -q 'lovel=1 hivel=97 volume=0.00 amp_velcurve_1=0.500000 amp_velcurve_97=1.000000 ' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_rms_l.sfzh"
+grep -q 'lovel=1 hivel=82 amplitude=50.00000000 amplitude_oncc131=50.00000000 .*gain_cc131=0.00 volume_curvecc131=7' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_ord_l.sfzh"
+grep -q 'lovel=83 hivel=127 amplitude=3.180500.*amplitude_oncc131=96.819500.*gain_cc131=0.00 volume_curvecc131=7' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_ord_l.sfzh"
+grep -q 'lovel=1 hivel=97 amplitude=50.00000000 amplitude_oncc131=50.00000000 .*gain_cc131=0.00 volume_curvecc131=7' "$tmp/work/kit_pieces/snares/sn14_rock_stx_snare_on_rms_l.sfzh"
 
 for setting in VELOCITY_CURVE_POWER=0 VELOCITY_CURVE_POWER=4.1 VELOCITY_GAIN_DB=7 VELOCITY_LAYER_SOFTNESS=-1
 do

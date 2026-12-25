@@ -5,7 +5,7 @@ unset SNARE_RIM_ALLOWANCE_DB SNARE_RIM_MAX_DB SNARE_RIM_HOLD_VELOCITY SNARE_RIM_
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 tmp=$(mktemp -d)
 cleanup() {
-	rm -f "$tmp"/triggers/{ped,stx,spl}/*.sfzh "$tmp"/{kick,snare,hihat}.sfz
+	rm -f "$tmp"/triggers/{ped,stx,spl}/*.sfzh "$tmp"/{global,kick,snare,hihat}.sfz
 	rm -f "$tmp"/triggers/stx/snares/*.sfzh "$tmp"/kit_pieces/snares/*.sfzh "$tmp/levels"
 	rmdir "$tmp/triggers/stx/snares" "$tmp"/triggers/{ped,stx,spl} "$tmp/triggers" \
 		"$tmp/kit_pieces/snares" "$tmp/kit_pieces" "$tmp"
@@ -31,6 +31,14 @@ export SNARE_RIM_LEVELS_FILE="$tmp/levels"
 
 source "$script_dir/mk_kit_piece_groups.sh"
 cd "$tmp"
+echo_global_header > "$tmp/global.sfz"
+awk '
+	/^<curve>/ { if (global) exit 1; curves++ }
+	/^<global>$/ { if (curves != 239 || global++) exit 1 }
+	/^ amp_veltrack=0$/ { if (!global || tracking++) exit 1 }
+	/^ gain_cc7=0$/ { if (!global || controls++) exit 1 }
+	END { if (curves != 239 || global != 1 || tracking != 1 || controls != 1) exit 1 }
+' "$tmp/global.sfz"
 declare -A gain_cc k=([kicks]=kd14_bop [snares]=sn14_rock [hihats]=hh13)
 btr=stx
 snare=on
@@ -43,6 +51,12 @@ do_hihat_group - cc key > "$tmp/hihat.sfz"
 for group in kick snare hihat
 do
 	grep -q '^<control>$' "$tmp/$group.sfz"
+	awk '
+		/^<global>$/ { if (global++) exit 1 }
+		/^ amp_veltrack=0$/ { if (!global || tracking++) exit 1 }
+		/^<master>$/ { if (!global || !tracking) exit 1; master=1 }
+		END { if (global != 1 || tracking != 1 || !master) exit 1 }
+	' "$tmp/$group.sfz"
 	grep -q 'master_volume=' "$tmp/$group.sfz"
 	! grep -q ' volume=' "$tmp/$group.sfz"
 	grep -q 'gain_cc[0-9]*=24 volume_curvecc[0-9]*=1' "$tmp/$group.sfz"
@@ -57,6 +71,8 @@ grep -q 'master_volume=-6.00 gain_cc17=24' "$tmp/hihat.sfz"
 grep -q 'master_volume=3.00 gain_cc17=24' "$tmp/hihat.sfz"
 grep -q 'master_volume=9.00 gain_cc17=24' "$tmp/hihat.sfz"
 grep -q '#include "triggers/spl/hh13.sfzh"' "$tmp/hihat.sfz"
+grep -q '^<curve> curve_index=7 v1=1 v127=0' "$tmp/hihat.sfz"
+grep -q '^ amp_veltrack=0' "$tmp/hihat.sfz"
 ! grep -q ' volume=' "$script_dir/mk_kits.sh"
 [[ $(report_kit_piece_group stx pn9_tambourine "$tmp/missing.sfz") == "Making stx pn9_tambourine: $tmp/missing.sfz ..." ]]
 [[ $(report_kit_piece_group stx pn9_tambourine "$tmp/kick.sfz") == "Reusing stx pn9_tambourine: $tmp/kick.sfz ..." ]]

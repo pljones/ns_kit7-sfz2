@@ -91,13 +91,20 @@ dB range falls at velocity 64 for a linear scale, but at about 33 for the
 default squared scale. The whole range of supported samples is still used;
 samples are not discarded or individually normalised.
 
+Ordinary tom hands are pooled before velocity clustering only when their
+quietest samples differ by at least 12 dB and that difference is at least
+half their combined recorded range. This is checked from the range file;
+it does not read WAVs or affect other articulations. Both hand triggers
+receive identical velocity layers and round robins, including samples from
+both hands. The 14-inch Metal tom (`noreso`, sticks, wires off) qualifies.
+
 The kit-wide velocity boost is the same for every piece: it is +6 dB at
 velocity 1, +3 dB at 64 and 0 dB at 127. It fades linearly in dB, rather
 than boosting each piece relative to its own loudest sample. This preserves
 the relative mix of kick, snare, toms, hi-hat, cymbals and percussion at the
 same velocity; a quieter instrument is not boosted more simply because it is
-quieter. The boost is encoded as `volume=6` in every region, counterbalanced
-by the velocity curve; it is not an extra 6 dB at full velocity. The assembled
+quieter. The boost uses a shared global velocity curve, referenced from every region;
+it is not an extra 6 dB at full velocity. The assembled
 kit uses Aria's `master_volume` for its existing mixer levels, independently
 of that region volume. The first layer also starts at about -3 dB relative to
 its local top, and subsequent layers are softened relative to the previous
@@ -117,10 +124,25 @@ To tune the response, set these environment variables when running the script
 Run the focused generator and kit assembly checks from the repository root:
 ```bash
 bash _td-27kv2_scripts/tests/test_to_velocity.sh
+bash _td-27kv2_scripts/tests/test_tom_pooling.sh
 bash _td-27kv2_scripts/tests/test_kit_piece_groups.sh
 bash _td-27kv2_scripts/tests/test_snare_overrides.sh
+bash _td-27kv2_scripts/tests/test_velocity_curves.sh
 bash _td-27kv2_scripts/tests/test_hihat_splash.sh
 ```
+
+The optional hi-hat playback checks are separate:
+```bash
+bash _td-27kv2_scripts/tests/test_hihat_splash_render.sh
+RUN_HIHAT_REAPER_TEST=1 bash _td-27kv2_scripts/tests/test_hihat_splash_reaper.sh
+```
+The render check discovers the installed Sforzando bank from `_samples` or accepts
+`HIHAT_SFZ_BANK`, compares available generated pedal/splash includes with that bank,
+and renders the installed `hh13` stick mapping in `sfizz_render` (with Python 3).
+It checks pedal and splash output and that the splash tail survives note-off; it
+does not verify Sforzando itself. The REAPER probe verifies the 44-to-42 and
+97-to-43 MIDI mapping, not sample playback; it needs REAPER, `xvfb-run`,
+`xdotool` and Python 3. Set `REAPER_BIN` if REAPER is not in its usual location.
 
 The kit assembly also corrects stick-snare rimshots that have no quiet
 samples. It compares the quietest available sample for `sn_rim` (only when
@@ -141,6 +163,12 @@ optional `SNARE_RIM_ALLOWANCE_DB`, `SNARE_RIM_MAX_DB`,
 `SNARE_RIM_HOLD_VELOCITY` and `SNARE_RIM_END_VELOCITY` variables override the
 defaults above. Re-run `mk_kit_piece_groups.sh` (or `mk_kits.sh`) after changing
 these settings; the generated includes are written in place.
+The global velocity curve library is emitted once per assembled instrument.
+It uses 239 explicit Aria curve IDs (including 48 rimshot correction curves),
+below Aria's 256-ID limit. Rimshot corrections are rounded to 0.5 dB;
+the maximum supported correction is 24 dB.
+The assembly scripts emit the `<global>` header after the shared curve
+definitions; it sets `amp_veltrack=0`.
 
 For each of the kit pieces, the triggers need to be created.
 These define what can be used in a kit.

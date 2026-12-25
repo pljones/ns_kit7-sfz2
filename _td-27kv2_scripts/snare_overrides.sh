@@ -21,8 +21,8 @@ Set these environment variables before running the kit assembly script:
   SNARE_RIM_ALLOWANCE_DB      8 dB (default); the allowed rim/head difference
                               at the quiet end. Increase to leave rimshots
                               louder, or decrease to bring them closer to heads.
-  SNARE_RIM_MAX_DB            12 dB (default); maximum attenuation. Set to 0
-                              to disable the correction.
+  SNARE_RIM_MAX_DB            12 dB (default); maximum attenuation, up to
+                              24 dB. Set to 0 to disable the correction.
   SNARE_RIM_HOLD_VELOCITY     32 (default); keep the full attenuation from
                               velocity 1 through this velocity.
   SNARE_RIM_END_VELOCITY      96 (default); attenuation is zero from here
@@ -47,8 +47,8 @@ function snare_rim_settings () {
 		$snare_rim_hold =~ ^[0-9]+$ && $snare_rim_end =~ ^[0-9]+$ ]] &&
 		awk -v allowance="$snare_rim_allowance" -v max="$snare_rim_max" \
 			-v hold="$snare_rim_hold" -v end="$snare_rim_end" \
-			'BEGIN { exit !(allowance <= 144 && max <= 144 && hold >= 1 && hold < end && end <= 127) }' || {
-		echo "Invalid snare rim settings: allowance/max must be 0..144 dB; velocities must satisfy 1 <= hold < end <= 127" >&2
+			'BEGIN { exit !(allowance <= 144 && max <= 24 && hold >= 1 && hold < end && end <= 127) }' || {
+		echo "Invalid snare rim settings: allowance must be 0..144 dB, max 0..24 dB; velocities must satisfy 1 <= hold < end <= 127" >&2
 		return 1
 	}
 }
@@ -94,45 +94,17 @@ function snare_rim_correct_include () {
 	local temp
 	[[ -r $source ]] || { echo "Cannot read snare rim include: $source" >&2; return 1; }
 	temp=$(mktemp "${target}.XXXXXX")
-	awk -v db="$db" -v hold="$snare_rim_hold" -v end="$snare_rim_end" '
-	function base(v,    a,b) {
-		if (v in points) return points[v];
-		if (v <= first) return points[first];
-		if (v >= last) return points[last];
-		for (a = v - 1; a >= first; a--) if (a in points) break;
-		for (b = v + 1; b <= last; b++) if (b in points) break;
-		return points[a] + (points[b] - points[a]) * (v - a) / (b - a);
-	}
-	function factor(v) {
-		if (v <= hold) return 10 ^ (-db / 20);
-		if (v >= end) return 1;
-		return 10 ^ (-db * (end - v) / ((end - hold) * 20));
-	}
+	awk -v db="$db" '
 	/^[[:space:]]*<region>/ {
-		for (v = 0; v <= 127; v++) delete points[v];
-		first = 128; last = -1; lo = -1; hi = -1; emitted = 0;
+		curve_id = 197 + int(db * 2 + 0.5);
+		if (curve_id < 198 || curve_id > 245) { print "Invalid snare rim curve in " FILENAME > "/dev/stderr"; exit 1 }
+		found = 0;
 		for (i = 1; i <= NF; i++) {
-			if ($i ~ /^lovel=/) { split($i, a, "="); lo = a[2] }
-			if ($i ~ /^hivel=/) { split($i, a, "="); hi = a[2] }
-			if ($i ~ /^amp_velcurve_/) {
-				split($i, a, "[_=]"); v = a[3]; points[v] = a[4];
-				if (v < first) first = v;
-				if (v > last) last = v;
-			}
+			if ($i ~ /^volume_curvecc131=/) { $i = "volume_curvecc131=" curve_id; found = 1 }
+			if ($i ~ /^gain_cc131=/) $i = "gain_cc131=24.00";
 		}
-		if (lo < 0 || hi < lo || first > last) { print "Missing velocity curve in " FILENAME > "/dev/stderr"; exit 1 }
-		for (v = lo; v <= hi; v++) if (v == hold || v == end || (v > hold && v < end && v % 16 == 0)) {
-			if (!(v in points)) points[v] = base(v);
-			if (v < first) first = v;
-			if (v > last) last = v;
-		}
-		for (i = 1; i <= NF; i++) {
-			if ($i ~ /^amp_velcurve_/) {
-				if (emitted) continue;
-				for (v = 0; v <= 127; v++) if (v in points) printf "%samp_velcurve_%d=%.8f", (i > 1 || v > 0 ? " " : ""), v, points[v] * factor(v);
-				emitted = 1;
-			} else printf "%s%s", (i > 1 ? " " : ""), $i;
-		}
+		if (!found) { print "Missing global velocity curve in " FILENAME > "/dev/stderr"; exit 1 }
+		for (i = 1; i <= NF; i++) printf "%s%s", (i > 1 ? " " : ""), $i;
 		printf "\n"; next;
 	}
 	{ print }
@@ -196,7 +168,7 @@ function snare_overrides () {
 			if [[ -z $minimum ]] || awk -v a="$db" -v b="$minimum" 'BEGIN { exit !(a < b) }'; then minimum=$db; fi
 		done
 		correction=$(awk -v head="$head" -v rim="$minimum" -v allowance="$snare_rim_allowance" -v max="$snare_rim_max" \
-			'BEGIN { d = rim - head - allowance; if (d < 0) d = 0; if (d > max) d = max; printf "%.2f", d }')
+			'BEGIN { d = rim - head - allowance; if (d < 0) d = 0; if (d > max) d = max; printf "%.2f", int(d * 2 + 0.5) / 2 }')
 		[[ $correction != 0.00 ]] || continue
 		corrections[$trigger]=$correction
 		found=1

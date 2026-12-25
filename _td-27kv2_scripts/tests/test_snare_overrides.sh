@@ -27,7 +27,7 @@ EOF
 
 for name in head head2 near rimshot rimshot2 dedicated
 do
-	printf '<region> lovel=1 hivel=127 volume=6 amp_velcurve_1=0.75 amp_velcurve_64=0.6 amp_velcurve_127=0.5 seq_position=1 seq_length=1 sample=../samples/%s.wav\n' "$name" > "$tmp/kit_pieces/snares/$name.sfzh"
+	printf '<region> lovel=1 hivel=127 amplitude=75 amplitude_oncc131=25 amplitude_curvecc131=8 gain_cc131=6 volume_curvecc131=7 seq_position=1 seq_length=1 sample=../samples/%s.wav\n' "$name" > "$tmp/kit_pieces/snares/$name.sfzh"
 done
 
 function outer() {
@@ -62,14 +62,9 @@ chmod 644 "$tmp/kit_pieces/snares/rimshot.sfzh"
 [[ $(grep -c 'rimshot__snare_rim_12.00.sfzh' "$tmp/triggers/stx/snares/rock__snare_rim.sfzh") == 3 ]]
 [[ $(grep -c 'rimshot2__snare_rim_12.00.sfzh' "$tmp/triggers/stx/snares/rock__snare_rim.sfzh") == 3 ]]
 ! grep -q 'head__snare_rim' "$tmp/triggers/stx/snares/rock__snare_rim.sfzh"
-grep -q 'amp_velcurve_1=0.18839148' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
-grep -q 'amp_velcurve_32=0.16985137' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
-grep -q 'amp_velcurve_64=0.30071234' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
-grep -q 'amp_velcurve_96=0.54920635' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
-grep -q 'amp_velcurve_127=0.50000000' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
-grep -q 'volume=6.*seq_position=1 seq_length=1 sample=../samples/rimshot.wav' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
-grep -q 'amp_velcurve_48=0.22640473' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
-! grep -q 'amp_velcurve_33=' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
+grep -q 'amplitude=75 amplitude_oncc131=25 amplitude_curvecc131=8 gain_cc131=24.00 volume_curvecc131=221' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
+grep -q 'seq_position=1 seq_length=1 sample=../samples/rimshot.wav' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
+! grep -q 'amp_velcurve_' "$tmp/kit_pieces/snares/rimshot__snare_rim_12.00.sfzh"
 
 outer separate
 {

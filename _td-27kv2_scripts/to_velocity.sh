@@ -7,6 +7,8 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) ))
   exit 1
 fi
 
+. "$(dirname "${BASH_SOURCE[0]}")/velocity_curves.sh"
+
 # Supply two parameters:
 # - ranges:  ns_kits7-all_samples-db_ranges.txt - the output of the to_ranges.sh script
 #            Format: dB_hi dB_lo base_path hi_num lo_num
@@ -109,6 +111,38 @@ function cluster_velocity() {
 		}
 	}'
 }
+
+function tom_pool_key () {
+	local base=$1
+	[[ $base =~ ^toms/[^/]+/[^/]+/snare_(off|on)/ord/.*[lr]_ord$ ]] || return 1
+	printf '%s\n' "${base%[lr]_ord}_ord"
+}
+
+declare -A pooled_toms=() pool_outputs=()
+while IFS= read -r pool_key
+do
+	pooled_toms["$pool_key"]=1
+done < <(awk '
+	{
+		gsub(/;/, "", $3);
+		n = split($3, path, "/");
+		if (n != 6 || path[1] != "toms" || path[4] !~ /^snare_(off|on)$/ || path[5] != "ord") next;
+		hand = substr(path[6], length(path[6]) - 4, 1);
+		if (hand != "l" && hand != "r") next;
+		if (path[6] !~ /[lr]_ord$/) next;
+		key = $3; sub(/[lr]_ord$/, "_ord", key);
+		hi = $1 + 0; lo = $2 + 0;
+		low[key,hand] = lo; high[key,hand] = hi; seen[key] = 1;
+	}
+	END {
+		for (key in seen) {
+			if (!((key,"l") in low) || !((key,"r") in low)) continue;
+			lo = low[key,"l"] < low[key,"r"] ? low[key,"l"] : low[key,"r"];
+			hi = high[key,"l"] > high[key,"r"] ? high[key,"l"] : high[key,"r"];
+			gap = low[key,"l"] - low[key,"r"]; if (gap < 0) gap = -gap;
+			if (gap >= 12 && hi > lo && gap >= (hi - lo) / 2) print key;
+		}
+	}' "$ranges")
 
 work_file=$(mktemp)
 trap 'rm -f -- "$work_file"' EXIT
@@ -240,6 +274,18 @@ do
 		exit 1
 	}
 
+	if [[ $instrument == toms && $articulation == ord && -z $mishit && -n $left_right ]] &&
+		pool_key=$(tom_pool_key "$base_path") && [[ -v pooled_toms[$pool_key] ]]
+	then
+		if [[ $left_right == l ]]
+		then
+			pool_outputs["$f"]="${f%_l}_r"
+		else
+			pool_outputs["${f%_r}_l"]="$f"
+			f="${f%_r}_l"
+		fi
+	fi
+
 	mkdir -p "kit_pieces/$instrument"
 	curve_group="$instrument/$size/$curve_beater"
 	matched=0
@@ -282,7 +328,8 @@ function write_group() {
 	for line in "${group_seq[@]}"
 	do
 		read -r dB_sample sample_path vel hi_vel amp_veltrack lo_vel seq_position seq_length volume curve <<<"$line"
-		echo "<region> lovel=$lo_vel hivel=$hi_vel volume=$volume $curve seq_position=$seq_position seq_length=$seq_length sample=../samples/$sample_path"
+		curve=$(velocity_curve_opcodes "$lo_vel" "$hi_vel" "$amp_veltrack" "$gain_db")
+		echo "<region> lovel=$lo_vel hivel=$hi_vel $curve seq_position=$seq_position seq_length=$seq_length sample=../samples/$sample_path"
 	done > "kit_pieces/${f}.sfzh"
 }
 
@@ -300,3 +347,9 @@ do
 	previous_file="$f"
 done < <(LC_ALL=C sort -k1,1 -k2,2 -k3,3n "$work_file")
 [[ -z "$previous_file" ]] || write_group "$previous_group" "$previous_file"
+
+for f in "${!pool_outputs[@]}"
+do
+	[[ -f "kit_pieces/${f}.sfzh" ]] || { echo "Missing pooled tom mapping: $f" >&2; exit 1; }
+	cp "kit_pieces/${f}.sfzh" "kit_pieces/${pool_outputs[$f]}.sfzh"
+done

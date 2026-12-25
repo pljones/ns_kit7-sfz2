@@ -8,6 +8,7 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) ))
 fi
 
 . "$(dirname "${BASH_SOURCE[0]}")/snare_overrides.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/velocity_curves.sh"
 
 # kit layout (joy of ASCII art) for ns_kit7 generic
 
@@ -298,10 +299,12 @@ function echo_kit_header () {
 }
 
 function echo_global_header () {
+	velocity_curve_header
 	cat <<-'@EOF'
 
 <global>
- // disable volume and pan controllers
+ // disable velocity tracking and volume and pan controllers
+ amp_veltrack=0
  gain_cc7=0
  pan_cc10=0
 
